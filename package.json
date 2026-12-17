@@ -1,0 +1,28 @@
+{
+  "name": "pdrop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "pdrop": "pdrop.mjs"
+  },
+  "engines": {
+    "node": ">=22.16"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "build": "wrangler deploy --dry-run --outdir dist",
+    "deploy": "node scripts/deploy.mjs",
+    "pack:cli": "mkdir -p dist && cp pdrop.mjs dist/pdrop && chmod 755 dist/pdrop && tar -czf dist/pdrop.tar.gz -C dist pdrop",
+    "format": "prettier --write pdrop.mjs scripts/*.mjs src/*.mjs test/*.mjs wrangler.jsonc"
+  },
+  "dependencies": {
+    "jose": "6.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261210.1",
+    "prettier": "3.10.3",
+    "wrangler": "4.175.0"
+  }
+}
