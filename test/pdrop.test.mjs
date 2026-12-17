@@ -199,49 +199,52 @@ test("expired files cannot be read even before scheduled cleanup", async () => {
   assert.equal((await fetch(origin + "/f/" + key)).status, 404);
 });
 
-test(
-  "real CLI signs in, uploads, verifies, formats and revokes",
-  { skip: process.platform === "darwin" && "avoid using the host keychain" },
-  async () => {
-    const login = cli("login", origin, "--name", "test-client", "--no-browser");
-    const url = await new Promise((resolve, reject) => {
-      login.catch(reject);
-      login.child.stderr.on("data", (chunk) => {
-        const match = chunk.toString().match(/\/auth\/\?code=(\w+)/);
-        if (match) resolve(match[1]);
-      });
+test("real CLI signs in, uploads, verifies, formats and revokes", async () => {
+  const login = cli(
+    "login",
+    origin,
+    "--name",
+    "test-client",
+    "--no-browser",
+    "--file",
+  );
+  const url = await new Promise((resolve, reject) => {
+    login.catch(reject);
+    login.child.stderr.on("data", (chunk) => {
+      const match = chunk.toString().match(/\/auth\/\?code=(\w+)/);
+      if (match) resolve(match[1]);
     });
-    assert.equal((await auth("approve", { code: url })).status, 200);
-    assert.match((await login).stdout, /Authorized test-client/);
-    assert.equal(
-      (await stat(join(tmp, "pdrop/session.json"))).mode & 0o777,
-      0o600,
-    );
-    assert.match((await cli("devices")).stdout, /test-client/);
-    const file = join(tmp, "sample.png");
-    await writeFile(
-      file,
-      Buffer.from(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
-        "base64",
-      ),
-    );
-    const uploaded = (await cli("upload", file, file, "--expires", "7d")).stdout
-      .trim()
-      .split("\n");
-    assert.equal(uploaded.length, 2);
-    assert.deepEqual(
-      Buffer.from(await (await fetch(uploaded[0])).arrayBuffer()),
-      await readFile(file),
-    );
-    assert.match((await cli("compare", file, file)).stdout, /Before \| After/);
-    await cli("delete", uploaded[0]);
-    assert.equal((await fetch(uploaded[0])).status, 404);
-    await assert.rejects(cli("upload", file, "--expires", "0d"));
-    await cli("logout");
-    await assert.rejects(cli("whoami"));
-  },
-);
+  });
+  assert.equal((await auth("approve", { code: url })).status, 200);
+  assert.match((await login).stdout, /Authorized test-client/);
+  assert.equal(
+    (await stat(join(tmp, "pdrop/session.json"))).mode & 0o777,
+    0o600,
+  );
+  assert.match((await cli("devices")).stdout, /test-client/);
+  const file = join(tmp, "sample.png");
+  await writeFile(
+    file,
+    Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+      "base64",
+    ),
+  );
+  const uploaded = (await cli("upload", file, file, "--expires", "7d")).stdout
+    .trim()
+    .split("\n");
+  assert.equal(uploaded.length, 2);
+  assert.deepEqual(
+    Buffer.from(await (await fetch(uploaded[0])).arrayBuffer()),
+    await readFile(file),
+  );
+  assert.match((await cli("compare", file, file)).stdout, /Before \| After/);
+  await cli("delete", uploaded[0]);
+  assert.equal((await fetch(uploaded[0])).status, 404);
+  await assert.rejects(cli("upload", file, "--expires", "0d"));
+  await cli("logout");
+  await assert.rejects(cli("whoami"));
+});
 
 test(
   "clip and comparison generate a GIF and muted MP4",

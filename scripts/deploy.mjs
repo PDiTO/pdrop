@@ -26,6 +26,12 @@ async function api(path, body, allowMissing = false) {
   });
   const json = await res.json();
   if (allowMissing && res.status === 404) return null;
+  if (
+    allowMissing &&
+    path.endsWith("/access/organizations") &&
+    json.errors?.some((error) => error.code === 9999)
+  )
+    return null;
   if (!res.ok || !json.success) {
     const codes = json.errors?.map((e) => e.code).join(", ");
     throw new Error(
@@ -53,15 +59,22 @@ async function deploy() {
   const account = zones[0].account.id,
     base = "/accounts/" + account;
   const authDomain = host + "/auth";
-  const [records, domains, scripts, existingBucket, apps, org] =
+  const [records, domains, scripts, existingBucket, workersDomain, org] =
     await Promise.all([
       api(`/zones/${zones[0].id}/dns_records?name=${host}`),
       api(base + "/workers/domains?hostname=" + host),
       api(base + "/workers/scripts"),
       api(base + "/r2/buckets/" + bucket, undefined, true),
-      api(base + "/access/apps?per_page=100"),
+      api(base + "/workers/subdomain", undefined, true),
       api(base + "/access/organizations", undefined, true),
     ]);
+  if (!workersDomain?.subdomain)
+    throw new Error(
+      "Open Workers & Pages in the Cloudflare dashboard to initialize the account's workers.dev subdomain, then retry. The pdrop Worker itself keeps workers.dev disabled.",
+    );
+  const apps = org?.auth_domain
+    ? await api(base + "/access/apps?per_page=100")
+    : [];
   const domain = domains.find((item) => item.hostname === host);
   const app = apps.find((item) => item.domain === authDomain);
   const script = scripts.find((item) => item.id === service);
@@ -105,21 +118,25 @@ async function deploy() {
     writeFile(local, JSON.stringify(state, null, 2), { mode: 0o600 });
   const organization = org?.auth_domain
     ? org
-    : await api(base + "/access/organizations", { name: "Pdrop" });
+    : await api(base + "/access/organizations", {
+        name: "pdrop",
+        auth_domain:
+          "pdrop-" + crypto.randomUUID().slice(0, 12) + ".cloudflareaccess.com",
+      });
   if (!organization.auth_domain?.endsWith(".cloudflareaccess.com"))
     throw new Error("Finish Cloudflare Zero Trust setup and retry.");
   const ids = await api(base + "/access/identity_providers");
   const provider =
     ids.find((x) => x.type === "onetimepin") ??
     (await api(base + "/access/identity_providers", {
-      name: "Pdrop email code",
+      name: "pdrop email code",
       type: "onetimepin",
       config: {},
     }));
   const application =
     app ??
     (await api(base + "/access/apps", {
-      name: "Pdrop devices",
+      name: "pdrop devices",
       type: "self_hosted",
       domain: authDomain,
       session_duration: "15m",
@@ -127,7 +144,7 @@ async function deploy() {
       app_launcher_visible: false,
       policies: [
         {
-          name: "Pdrop owner",
+          name: "pdrop owner",
           precedence: 1,
           decision: "allow",
           include: [{ email: { email } }],

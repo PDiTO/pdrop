@@ -1,13 +1,13 @@
 {
   "name": "pdrop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "bin": {
     "pdrop": "pdrop.mjs"
   },
   "engines": {
-    "node": ">=22.16"
+    "node": ">=22.19"
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",

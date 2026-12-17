@@ -2,7 +2,7 @@ function page(title, body, status = 200) {
   return new Response(
     `<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${title} · Pdrop</title>
+<title>${title} · pdrop</title>
 <style>
 *{box-sizing:border-box}body{background:#f3f5f7;color:#172735;font:16px/1.5 system-ui;margin:0}
 main{margin:clamp(2rem,12vh,9rem) auto 2rem;max-width:30rem;padding:1.5rem}
@@ -15,7 +15,7 @@ input,code{margin:.5rem 0 1rem;background:#f5f8ff;border:1px solid #d7e1fb;font:
 button{color:white;background:#254cef;cursor:pointer;font-weight:600;border:none}button:hover{filter:brightness(.89)}
 button.danger{background:#ad2c34}a{color:#284ccc;text-decoration:none}footer{margin-top:1.3rem;text-align:center;font-size:.9rem}
 </style>
-<main><header><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m-5 5 5-5 5 5M4 14v4a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-4"/></svg>Pdrop</header>
+<main><header><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3m-5 5 5-5 5 5M4 14v4a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-4"/></svg>pdrop</header>
 <article><h1>${title}</h1>${body}</article><footer><a href="/auth/">Connect a device</a> · <a href="/auth/devices">Manage devices</a></footer></main></html>`,
     {
       status,

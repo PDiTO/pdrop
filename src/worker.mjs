@@ -191,7 +191,7 @@ export default {
     try {
       return await handle(req, env);
     } catch {
-      return fail(500, "Pdrop could not complete this request.");
+      return fail(500, "pdrop could not complete this request.");
     }
   },
 };

@@ -16,10 +16,10 @@ import { join, extname } from "node:path";
 import { randomBytes } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 
-const version = "0.1.0";
-const help = `Pdrop · share files by link
+const version = "0.1.1";
+const help = `pdrop · share files by link
 
-  pdrop login [https://files.example.com] [--name laptop] [--no-browser]
+  pdrop login [https://files.example.com] [--name laptop] [--no-browser] [--file]
   pdrop whoami | devices | revoke <device name or ID> | logout
   pdrop upload <files...> [--markdown | --json] [--expires 7d]
   pdrop compare <before> <after>     Two images or two short clips
@@ -27,6 +27,7 @@ const help = `Pdrop · share files by link
   pdrop delete <url>
 
 Anyone with a link can read the file. Review content before publishing.
+Use login --file to keep the credential in a mode-0600 file on a headless machine.
 Use --expires 1d to 365d for temporary links. Default links do not expire.
 Set PDROP_URL on first login or pass the service origin as an argument.`;
 const dir = join(
@@ -37,6 +38,7 @@ const config = join(dir, "session.json");
 const options = {
   version: { type: "boolean" },
   name: { type: "string" },
+  file: { type: "boolean" },
   "no-browser": { type: "boolean" },
   markdown: { short: "m", type: "boolean" },
   json: { type: "boolean" },
@@ -75,7 +77,7 @@ function storeCmd(store, action, account, token) {
       }
     : {
         read: ["lookup", "service", "pdrop", "id", account],
-        save: ["store", "--label=Pdrop", "service", "pdrop", "id", account],
+        save: ["store", "--label=pdrop", "service", "pdrop", "id", account],
         remove: ["clear", "service", "pdrop", "id", account],
       };
   if (!/^[a-f0-9]{32}$/.test(account)) throw new Error("Invalid credential ID");
@@ -90,8 +92,12 @@ function storeCmd(store, action, account, token) {
     cmds[action],
     { encoding: "utf8", input, timeout: 30000 },
   );
+  if (mac && result.status === 36)
+    throw new Error(
+      "Keychain interaction is unavailable. Sign in at the Mac or use pdrop login --file on a trusted headless host.",
+    );
   if (result.status !== 0)
-    throw new Error(`Could not ${action} the Pdrop credential in ${store}.`);
+    throw new Error(`Could not ${action} the pdrop credential in ${store}.`);
   return result.stdout.trim();
 }
 async function readConfig() {
@@ -108,19 +114,18 @@ async function save(session) {
   await writeFile(tmp, JSON.stringify(session), { mode: 0o600, flag: "wx" });
   await rename(tmp, config);
 }
-async function remember(origin, token) {
+async function remember(origin, token, useFile) {
   const account = randomBytes(16).toString("hex");
-  const store =
-    process.platform === "darwin"
+  const store = useFile
+    ? "file"
+    : process.platform === "darwin"
       ? "keychain"
       : process.env.DBUS_SESSION_BUS_ADDRESS &&
           spawnSync("secret-tool", ["--help"]).error === undefined
         ? "secret-service"
         : "file";
   if (store === "file") {
-    console.error(
-      "No OS credential store detected. Using a private (0600) session file.",
-    );
+    console.error("Using a private (0600) session file.");
     await save({ origin, token });
   } else {
     storeCmd(store, "save", account, token);
@@ -194,7 +199,7 @@ async function login(origin, flags, previous) {
     const device = await api("/api/me", {}, true);
     if (device) {
       try {
-        await remember(origin, token);
+        await remember(origin, token, flags.file);
       } catch (err) {
         await api("/api/logout", { method: "POST" }).catch(() => {});
         throw err;
@@ -440,6 +445,11 @@ async function main() {
   throw new Error(help);
 }
 main().catch((err) => {
-  console.error(err.message);
+  const detail = err.cause?.code;
+  console.error(
+    detail
+      ? `${err.message} (${detail}). Check the service hostname and network.`
+      : err.message,
+  );
   process.exitCode = 1;
 });
