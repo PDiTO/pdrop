@@ -284,3 +284,43 @@ test(
     }
   },
 );
+
+test("browser forms authorize and revoke the same device", async (t) => {
+  const { chromium } = await import("playwright-core");
+  const { existsSync } = await import("node:fs");
+  const executablePath = [
+    process.env.PDROP_CHROME,
+    chromium.executablePath(),
+    "/usr/bin/google-chrome",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  ].find((path) => path && existsSync(path));
+  if (!executablePath)
+    return t.skip("Set PDROP_CHROME to a Chrome or Chromium executable.");
+  const browser = await chromium.launch({ executablePath });
+  t.after(() => browser.close());
+  const page = await browser.newPage({
+    extraHTTPHeaders: { "Cf-Access-Jwt-Assertion": jwt },
+  });
+  const key = token();
+  const { code } = await (
+    await api(key, "/api/login?name=browser-test", { method: "POST" })
+  ).json();
+
+  async function submit(label) {
+    const [response] = await Promise.all([
+      page.waitForResponse((r) => r.request().method() === "POST"),
+      page.getByRole("button", { name: label }).click(),
+    ]);
+    assert.equal(response.status(), 200);
+    assert.equal(await response.request().headerValue("origin"), origin);
+  }
+
+  await page.goto(origin + "/auth/?code=" + code);
+  await submit("Authorize device");
+  const me = await api(key, "/api/me");
+  assert.equal(me.status, 200);
+  const { id } = await me.json();
+  await page.goto(origin + "/auth/revoke?id=" + id);
+  await submit("Revoke device");
+  assert.equal((await api(key, "/api/me")).status, 401);
+});

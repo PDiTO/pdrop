@@ -24,7 +24,8 @@ button.danger{background:#ad2c34}a{color:#284ccc;text-decoration:none}footer{mar
         "Cache-Control": "no-store",
         "Content-Security-Policy":
           "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
-        "Referrer-Policy": "no-referrer",
+        // no-referrer also turns the Origin of a form POST into "null". Keep the origin but omit the device code.
+        "Referrer-Policy": "strict-origin",
         "X-Robots-Tag": "noindex",
       },
     },

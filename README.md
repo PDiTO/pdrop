@@ -63,4 +63,4 @@ On macOS the CLI uses Keychain. In a headless SSH session where Keychain is lock
 
 ## Development
 
-`npm test` runs the Worker in Miniflare with a local signing key, simulated Access identity, real CLI subprocesses and local R2 storage. The clip test runs when FFmpeg is available. `npm run build` bundles the Worker without publishing. `npm run pack:cli` builds the portable CLI archive in `dist/`.
+`npm test` runs the Worker in Miniflare with a local signing key, simulated Access identity, real CLI subprocesses and local R2 storage. The clip test runs when FFmpeg is available. The browser test submits both device forms in Chrome or Chromium. Set `PDROP_CHROME` to the browser executable if it is outside the default locations. `npm run build` bundles the Worker without publishing. `npm run pack:cli` builds the portable CLI archive in `dist/`.
